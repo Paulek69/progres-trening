@@ -596,7 +596,7 @@ describe('generateNextTrainingDay', () => {
     expect(bench.targetReps).toBe(6);
 
     const curl = plan!.exercises[1];
-    expect(curl.previousSummary).toBe('Brak wcześniejszych danych');
-    expect(curl.deltaLabel).toBe('Nowe');
+    expect(curl.previousSummary).toBe('');
+    expect(curl.deltaLabel).toBe('Start');
   });
 });

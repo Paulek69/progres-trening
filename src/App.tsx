@@ -5,6 +5,7 @@ import { BottomNav } from './components/BottomNav';
 import { RestTimerBar } from './components/RestTimerBar';
 import { VoiceDictationModal } from './components/VoiceDictationModal';
 import { ShareAndBackupModal } from './components/ShareAndBackupModal';
+import { ProfileChooserScreen } from './components/ProfileChooserScreen';
 import { WorkoutView } from './views/WorkoutView';
 import { RoutinesView } from './views/RoutinesView';
 import { HistoryView } from './views/HistoryView';
@@ -15,6 +16,8 @@ import {
   extractShareParamFromUrl,
 } from './lib/shareCodec';
 import type { LoggedExercise, SharedRoutinePayload } from './types/workout';
+
+const SESSION_PICK_KEY = 'progres_session_profile_picked';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -45,7 +48,14 @@ class AppErrorBoundary extends Component<
         >
           <div
             className="card"
-            style={{ maxWidth: 400, width: '100%', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12 }}
+            style={{
+              maxWidth: 400,
+              width: '100%',
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
           >
             <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>
               Coś poszło nie tak
@@ -84,9 +94,39 @@ function clearShareQueryParam() {
   clearQueryParam('share');
 }
 
-const AppContent: React.FC = () => {
-  const { isReady, activeTab, profiles, activeProfile, switchProfile, toast, showToast } = useApp();
+function readSessionPicked(): boolean {
+  try {
+    return window.sessionStorage.getItem(SESSION_PICK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
+function writeSessionPicked(value: boolean) {
+  try {
+    if (value) {
+      window.sessionStorage.setItem(SESSION_PICK_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(SESSION_PICK_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+}
+
+const AppContent: React.FC = () => {
+  const {
+    isReady,
+    activeTab,
+    setActiveTab,
+    profiles,
+    activeProfile,
+    switchProfile,
+    toast,
+    showToast,
+  } = useApp();
+
+  const [profilePicked, setProfilePicked] = useState<boolean>(() => readSessionPicked());
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceTarget, setVoiceTarget] = useState<LoggedExercise | null>(null);
 
@@ -95,20 +135,26 @@ const AppContent: React.FC = () => {
   const [preselectedRoutineId, setPreselectedRoutineId] = useState<string | null>(null);
   const [incomingPayload, setIncomingPayload] = useState<SharedRoutinePayload | null>(null);
 
+  // Handle ?profile=pawel | oliwia | oliwka shortcut
   useEffect(() => {
     if (!isReady) return;
     try {
       const url = new URL(window.location.href);
       const requested = url.searchParams.get('profile');
       if (!requested) return;
-      const needle = normalizePolishText(requested);
+      let needle = normalizePolishText(requested);
+      if (needle === 'oliwka') needle = 'oliwia';
       const matched = profiles.find(
         (p) =>
           normalizePolishText(p.id) === needle ||
           normalizePolishText(p.name) === needle,
       );
-      if (matched && matched.id !== activeProfile.id) {
-        switchProfile(matched.id);
+      if (matched) {
+        if (matched.id !== activeProfile.id) {
+          switchProfile(matched.id);
+        }
+        writeSessionPicked(true);
+        setProfilePicked(true);
       }
       clearQueryParam('profile');
     } catch {
@@ -124,6 +170,8 @@ const AppContent: React.FC = () => {
     decodeSharedRoutine(rawShare)
       .then((payload) => {
         if (cancelled) return;
+        writeSessionPicked(true);
+        setProfilePicked(true);
         setIncomingPayload(payload);
         setShareModalTab('import');
         setShareModalOpen(true);
@@ -143,6 +191,23 @@ const AppContent: React.FC = () => {
     };
   }, [showToast]);
 
+  const handleChooseProfile = useCallback(
+    (profileId: string) => {
+      if (profileId !== activeProfile.id) {
+        switchProfile(profileId);
+      }
+      setActiveTab('workout');
+      writeSessionPicked(true);
+      setProfilePicked(true);
+    },
+    [activeProfile.id, switchProfile, setActiveTab],
+  );
+
+  const handleSwitchPerson = useCallback(() => {
+    writeSessionPicked(false);
+    setProfilePicked(false);
+  }, []);
+
   const handleOpenVoice = useCallback((target?: LoggedExercise | null) => {
     setVoiceTarget(target ?? null);
     setVoiceOpen(true);
@@ -160,18 +225,18 @@ const AppContent: React.FC = () => {
     setShareModalOpen(true);
   }, []);
 
-  const handleClearIncoming = useCallback(() => {
-    setIncomingPayload(null);
-    clearShareQueryParam();
-  }, []);
-
-  const handleCloseShare = useCallback(() => {
+  const handleCloseShareModal = useCallback(() => {
     setShareModalOpen(false);
     if (incomingPayload) {
       setIncomingPayload(null);
       clearShareQueryParam();
     }
   }, [incomingPayload]);
+
+  const handleClearIncoming = useCallback(() => {
+    setIncomingPayload(null);
+    clearShareQueryParam();
+  }, []);
 
   if (!isReady) {
     return (
@@ -182,19 +247,23 @@ const AppContent: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 24,
         }}
       >
-        <div className="muted-text" style={{ fontSize: 15, fontWeight: 600 }}>
-          Wczytywanie dziennika…
-        </div>
+        <p className="muted-text" style={{ fontSize: 15, fontWeight: 600 }}>
+          Ładowanie...
+        </p>
       </div>
     );
+  }
+
+  if (!profilePicked) {
+    return <ProfileChooserScreen onSelect={handleChooseProfile} />;
   }
 
   return (
     <div className="app-shell">
       <Header
+        onSwitchPerson={handleSwitchPerson}
         onOpenShare={() => handleOpenShare()}
         onOpenBackup={handleOpenBackup}
       />
@@ -227,13 +296,15 @@ const AppContent: React.FC = () => {
         initialTab={shareModalTab}
         preselectedRoutineId={preselectedRoutineId}
         incomingPayload={incomingPayload}
-        onClose={handleCloseShare}
+        onClose={handleCloseShareModal}
         onClearIncoming={handleClearIncoming}
       />
 
       {toast && (
         <div
           key={toast.id}
+          role="status"
+          aria-live="polite"
           className={`toast-banner ${
             toast.tone === 'success'
               ? 'toast-banner-success'
@@ -241,8 +312,6 @@ const AppContent: React.FC = () => {
                 ? 'toast-banner-error'
                 : 'toast-banner-info'
           }`}
-          role="status"
-          aria-live="polite"
         >
           {toast.message}
         </div>

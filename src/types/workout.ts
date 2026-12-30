@@ -48,6 +48,7 @@ export interface RoutineExercise {
   tempo: string;
   weightStepKg: number;
   restSeconds: number;
+  startingWeightKg?: number;
 }
 
 export interface Routine {
@@ -149,6 +150,35 @@ export interface NextPlan {
   generatedAt: string;
 }
 
+export type ProgressTrend = 'start' | 'rising' | 'steady' | 'fatigue';
+
+export interface ExerciseProgressSummary {
+  exerciseId: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  sessionsCount: number;
+  firstE1rm: number;
+  latestE1rm: number;
+  latestBestWeightKg: number;
+  latestBestReps: number;
+  deltaPercent: number;
+  deltaKg: number;
+  statusLabel: string;
+}
+
+export interface ProgressSnapshot {
+  id: string;
+  createdAt: string;
+  workoutId: string;
+  routineName: string;
+  totalWorkouts: number;
+  strengthChangePercent: number;
+  trend: ProgressTrend;
+  headline: string;
+  insights: string[];
+  avgRir: number | null;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -164,6 +194,7 @@ export interface ProfileData {
   workouts: Workout[];
   nextPlan: NextPlan | null;
   customExercises: ExerciseDefinition[];
+  progressSnapshots?: ProgressSnapshot[];
 }
 
 export interface SharedRoutinePayload {

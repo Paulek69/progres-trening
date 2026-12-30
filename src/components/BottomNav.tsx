@@ -1,4 +1,4 @@
-import { ClipboardList, Dumbbell, History, Search } from 'lucide-react';
+import { ClipboardList, Dumbbell, Search, TrendingUp } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { AppTab } from '../types/workout';
 
@@ -10,8 +10,8 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'workout', label: 'Trening', Icon: Dumbbell },
+  { id: 'history', label: 'Progres', Icon: TrendingUp },
   { id: 'routines', label: 'Plany', Icon: ClipboardList },
-  { id: 'history', label: 'Historia', Icon: History },
   { id: 'exercises', label: 'Ćwiczenia', Icon: Search },
 ];
 

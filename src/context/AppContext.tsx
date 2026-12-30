@@ -14,6 +14,11 @@ import {
   findExerciseById,
 } from '../data/exercises';
 import {
+  analyzeProfileProgress,
+  createProgressSnapshot,
+  type AIProgressReport,
+} from '../lib/aiCoach';
+import {
   computeExerciseProgression,
   detectPersonalRecords,
   estimate1RM,
@@ -37,6 +42,7 @@ import type {
   NextPlan,
   ParsedVoiceSet,
   ProfileData,
+  ProgressSnapshot,
   ProgressionStyle,
   Routine,
   SetType,
@@ -48,6 +54,7 @@ import type {
 export interface FinishWorkoutResult {
   workout: Workout;
   nextPlan: NextPlan | null;
+  snapshot: ProgressSnapshot;
 }
 
 export interface RestTimerState {
@@ -91,8 +98,11 @@ export interface AppContextValue {
   routines: Routine[];
   workouts: Workout[];
   nextPlan: NextPlan | null;
+  progressSnapshots: ProgressSnapshot[];
+  aiReport: AIProgressReport;
   customExercises: ExerciseDefinition[];
   allExercises: ExerciseDefinition[];
+  resetActiveProfileHistory: () => void;
 
   activeWorkout: ActiveWorkoutState | null;
   elapsedSeconds: number;
@@ -394,12 +404,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Keep DOM data-theme synchronized.
+  // Keep DOM data-theme and data-profile synchronized.
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-theme', appState.theme);
+      document.documentElement.setAttribute('data-profile', appState.activeProfileId);
     }
-  }, [appState.theme]);
+  }, [appState.theme, appState.activeProfileId]);
 
   // Auto-persist every state mutation after hydration.
   useEffect(() => {
@@ -917,7 +928,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return {
             id: createId('set'),
             setNumber: idx + 1,
-            weightKg: 0,
+            weightKg: ex.startingWeightKg ?? 0,
             reps: ex.repRangeMin,
             rir: ex.targetRir,
             tempo: ex.tempo,
@@ -1516,8 +1527,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       finishedWorkout.id,
     );
 
+    const snapshot = createProgressSnapshot(
+      finishedWorkout,
+      updatedWorkouts,
+      profileData.routines,
+      nextPlan,
+      profileData.profile.name,
+    );
+
     updateState((prev) => {
       const currentProfileData = getActiveProfileData(prev);
+      const existingSnapshots = currentProfileData.progressSnapshots ?? [];
       return {
         ...prev,
         activeWorkout: null,
@@ -1531,17 +1551,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
             },
             workouts: updatedWorkouts,
             nextPlan,
+            progressSnapshots: [snapshot, ...existingSnapshots].slice(0, 50),
           },
         },
       };
     });
 
     skipRest();
-    showToast('Trening zapisany! Przygotowano kolejny dzień.', 'success');
+    showToast('Trening zapisany! AI zaktualizowało Twój progres.', 'success');
     return {
       workout: finishedWorkout,
       nextPlan,
+      snapshot,
     };
+  }, [showToast, skipRest, updateState]);
+
+  const resetActiveProfileHistory = useCallback(() => {
+    updateState((prev) => {
+      const currentProfileData = getActiveProfileData(prev);
+      const freshNextPlan = generateNextTrainingDay(
+        currentProfileData.routines,
+        [],
+        '',
+        currentProfileData.profile.progressionStyle,
+      );
+      return {
+        ...prev,
+        activeWorkout: null,
+        profiles: {
+          ...prev.profiles,
+          [currentProfileData.profile.id]: {
+            ...currentProfileData,
+            profile: {
+              ...currentProfileData.profile,
+              lastCompletedRoutineId: '',
+            },
+            workouts: [],
+            progressSnapshots: [],
+            nextPlan: freshNextPlan,
+          },
+        },
+      };
+    });
+    skipRest();
+    showToast('Zaczynasz od nowa — historia wyczyszczona.', 'info');
   }, [showToast, skipRest, updateState]);
 
   const deleteWorkout = useCallback(
@@ -1680,6 +1733,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeProfileData.workouts],
   );
 
+  const progressSnapshots = useMemo(
+    () => activeProfileData.progressSnapshots ?? [],
+    [activeProfileData.progressSnapshots],
+  );
+
+  const aiReport = useMemo(
+    () =>
+      analyzeProfileProgress(
+        activeProfileData.workouts,
+        activeProfileData.routines,
+        activeProfileData.nextPlan,
+        activeProfileData.profile.name,
+      ),
+    [
+      activeProfileData.workouts,
+      activeProfileData.routines,
+      activeProfileData.nextPlan,
+      activeProfileData.profile.name,
+    ],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       isReady,
@@ -1696,8 +1770,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       routines: activeProfileData.routines,
       workouts: activeProfileData.workouts,
       nextPlan: activeProfileData.nextPlan,
+      progressSnapshots,
+      aiReport,
       customExercises: activeProfileData.customExercises,
       allExercises,
+      resetActiveProfileHistory,
       activeWorkout: appState.activeWorkout,
       elapsedSeconds,
       restTimer,
@@ -1739,6 +1816,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addExerciseToActiveWorkout,
       addSetToActiveExercise,
       adjustRest,
+      aiReport,
       allExercises,
       appState.activeWorkout,
       appState.theme,
@@ -1758,10 +1836,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       installStarterSplit,
       isReady,
       profiles,
+      progressSnapshots,
       regenerateNextPlan,
       removeExerciseFromActiveWorkout,
       removeSetFromActiveExercise,
       renameProfile,
+      resetActiveProfileHistory,
       restTimer,
       saveRoutine,
       setProgressionStyle,

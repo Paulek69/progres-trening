@@ -1,83 +1,70 @@
 import { describe, expect, it } from 'vitest';
 import { EXERCISE_CATALOG, STARTER_SPLITS } from '../../data/exercises';
 import {
-  buildOliwkaProfileData,
+  buildOliwiaProfileData,
   buildPawelProfileData,
 } from '../../data/importedPlans';
 
-describe('imported Google Sheets plans', () => {
+describe('imported fresh-start plans (Paweł & Oliwia)', () => {
   const catalogIds = new Set(EXERCISE_CATALOG.map((ex) => ex.id));
 
-  it('references only valid exercise IDs for Paweł and Oliwka profiles', () => {
+  it('references only valid exercise IDs for Paweł and Oliwia routines', () => {
     const pawel = buildPawelProfileData();
-    const oliwka = buildOliwkaProfileData();
+    const oliwia = buildOliwiaProfileData();
 
-    for (const profileData of [pawel, oliwka]) {
+    for (const profileData of [pawel, oliwia]) {
       for (const routine of profileData.routines) {
         for (const exercise of routine.exercises) {
-          expect(catalogIds.has(exercise.exerciseId)).toBe(true);
-        }
-      }
-      for (const workout of profileData.workouts) {
-        for (const exercise of workout.exercises) {
           expect(catalogIds.has(exercise.exerciseId)).toBe(true);
         }
       }
     }
   });
 
-  it('seeds Paweł with 3 routines, 9 logged workouts, and an auto-generated nextPlan', () => {
+  it('seeds Paweł cleanly at 0 workouts starting on Trening 1 with Week 1 weights', () => {
     const pawel = buildPawelProfileData();
 
     expect(pawel.profile.id).toBe('pawel');
     expect(pawel.profile.name).toBe('Paweł');
     expect(pawel.routines).toHaveLength(3);
-    expect(pawel.workouts).toHaveLength(9);
+    expect(pawel.workouts).toHaveLength(0);
+    expect(pawel.progressSnapshots).toEqual([]);
     expect(pawel.nextPlan).not.toBeNull();
-    expect(pawel.nextPlan?.routineId).toBe('pawel-t2');
-    expect(pawel.nextPlan?.exercises.length).toBe(7);
+    expect(pawel.nextPlan?.routineId).toBe('pawel-t1');
 
-    const rowTarget = pawel.nextPlan?.exercises.find(
-      (ex) => ex.exerciseId === 'chest-supported-row',
+    const legPress = pawel.nextPlan?.exercises.find(
+      (ex) => ex.exerciseId === 'leg-press',
     );
-    expect(rowTarget?.targetWeightKg).toBeGreaterThan(0);
-
-    const curlTarget = pawel.nextPlan?.exercises.find(
-      (ex) => ex.exerciseId === 'cable-curl',
-    );
-    expect(curlTarget?.targetWeightKg).toBeGreaterThan(0);
+    expect(legPress?.targetWeightKg).toBe(80);
+    expect(legPress?.deltaLabel).toBe('Start');
   });
 
-  it('seeds Oliwka with 2 routines, 5 logged workouts, and an auto-generated nextPlan', () => {
-    const oliwka = buildOliwkaProfileData();
+  it('seeds Oliwia cleanly at 0 workouts starting on Trening 1 with Week 1 weights', () => {
+    const oliwia = buildOliwiaProfileData();
 
-    expect(oliwka.profile.id).toBe('oliwka');
-    expect(oliwka.profile.name).toBe('Oliwka');
-    expect(oliwka.routines).toHaveLength(2);
-    expect(oliwka.workouts).toHaveLength(5);
-    expect(oliwka.nextPlan).not.toBeNull();
-    expect(oliwka.nextPlan?.routineId).toBe('oliwka-t2');
-    expect(oliwka.nextPlan?.exercises.length).toBe(6);
+    expect(oliwia.profile.id).toBe('oliwia');
+    expect(oliwia.profile.name).toBe('Oliwia');
+    expect(oliwia.routines).toHaveLength(2);
+    expect(oliwia.workouts).toHaveLength(0);
+    expect(oliwia.progressSnapshots).toEqual([]);
+    expect(oliwia.nextPlan).not.toBeNull();
+    expect(oliwia.nextPlan?.routineId).toBe('oliwia-t1');
 
-    const sumoTarget = oliwka.nextPlan?.exercises.find(
-      (ex) => ex.exerciseId === 'sumo-deadlift',
+    const rdl = oliwia.nextPlan?.exercises.find(
+      (ex) => ex.exerciseId === 'rdl-barbell',
     );
-    expect(sumoTarget?.targetWeightKg).toBeGreaterThan(0);
-
-    const hipThrustTarget = oliwka.nextPlan?.exercises.find(
-      (ex) => ex.exerciseId === 'hip-thrust-barbell',
-    );
-    expect(hipThrustTarget?.targetWeightKg).toBeGreaterThan(0);
+    expect(rdl?.targetWeightKg).toBe(15);
+    expect(rdl?.deltaLabel).toBe('Start');
   });
 
-  it('includes pawel-v3 and oliwka-plan starter splits with valid exercise IDs', () => {
+  it('keeps pawel-v3 and oliwka-plan starter splits valid', () => {
     const pawelSplit = STARTER_SPLITS.find((s) => s.id === 'pawel-v3');
-    const oliwkaSplit = STARTER_SPLITS.find((s) => s.id === 'oliwka-plan');
+    const oliwiaSplit = STARTER_SPLITS.find((s) => s.id === 'oliwka-plan');
 
     expect(pawelSplit).toBeDefined();
-    expect(oliwkaSplit).toBeDefined();
+    expect(oliwiaSplit).toBeDefined();
 
-    for (const split of [pawelSplit!, oliwkaSplit!]) {
+    for (const split of [pawelSplit!, oliwiaSplit!]) {
       for (const routine of split.routines) {
         for (const exercise of routine.exercises) {
           expect(catalogIds.has(exercise.exerciseId)).toBe(true);

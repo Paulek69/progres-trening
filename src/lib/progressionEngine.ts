@@ -613,12 +613,13 @@ export function generateNextTrainingDay(
       }
 
       if (matchingHistory.length === 0) {
+        const startWeight = exercise.startingWeightKg ?? 0;
         return {
           exerciseId: exercise.exerciseId,
           name: exercise.name,
           muscleGroup: exercise.muscleGroup,
           targetSets: exercise.targetSets,
-          targetWeightKg: 0,
+          targetWeightKg: startWeight,
           targetReps: exercise.repRangeMin,
           repRangeMin: exercise.repRangeMin,
           repRangeMax: exercise.repRangeMax,
@@ -627,10 +628,12 @@ export function generateNextTrainingDay(
           weightStepKg: exercise.weightStepKg,
           restSeconds: exercise.restSeconds,
           action: 'hold',
-          deltaLabel: 'Nowe',
+          deltaLabel: 'Start',
           reason:
-            'Brak historii dla tego ćwiczenia — dobierz ciężar roboczy z zachowaniem docelowego zapasu i tempa.',
-          previousSummary: 'Brak wcześniejszych danych',
+            startWeight > 0
+              ? 'Pierwszy trening — zacznij od podanego ciężaru z zapasem RIR.'
+              : 'Pierwszy trening — wykonaj serię w tym zakresie, a AI wyliczy progres.',
+          previousSummary: '',
         };
       }
 

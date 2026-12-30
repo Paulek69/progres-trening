@@ -1,6 +1,7 @@
 import {
   IMPORTED_SEED_VERSION,
-  buildOliwkaProfileData,
+  OLD_SEEDED_WORKOUT_IDS,
+  buildOliwiaProfileData,
   buildPawelProfileData,
 } from '../data/importedPlans';
 import type {
@@ -178,6 +179,9 @@ function validatePersistedState(
       workouts: entry.workouts,
       nextPlan: entry.nextPlan ?? null,
       customExercises: entry.customExercises,
+      progressSnapshots: Array.isArray(entry.progressSnapshots)
+        ? entry.progressSnapshots
+        : [],
     };
   }
 
@@ -231,14 +235,14 @@ function validatePersistedState(
 
 export function createDefaultAppState(): PersistedAppState {
   const pawel = buildPawelProfileData();
-  const oliwka = buildOliwkaProfileData();
+  const oliwia = buildOliwiaProfileData();
   return {
     version: 1,
     seedVersion: IMPORTED_SEED_VERSION,
     activeProfileId: pawel.profile.id,
     profiles: {
       [pawel.profile.id]: pawel,
-      [oliwka.profile.id]: oliwka,
+      [oliwia.profile.id]: oliwia,
     },
     activeWorkout: null,
     theme: 'light',
@@ -357,16 +361,15 @@ function applyImportedPlansMigration(state: PersistedAppState): PersistedAppStat
     return state;
   }
 
-  const profileKeys = Object.keys(state.profiles);
-  const onlyEmptyDefault =
-    profileKeys.length === 1 &&
-    state.profiles.default !== undefined &&
-    state.profiles.default.routines.length === 0 &&
-    state.profiles.default.workouts.length === 0 &&
-    state.profiles.default.customExercises.length === 0 &&
-    state.activeWorkout === null;
+  const allProfiles = Object.values(state.profiles);
+  const hasUserWorkouts = allProfiles.some((entry) =>
+    entry.workouts.some((w) => !OLD_SEEDED_WORKOUT_IDS.has(w.id)),
+  );
+  const hasUserCustomExercises = allProfiles.some(
+    (entry) => entry.customExercises.length > 0,
+  );
 
-  if (onlyEmptyDefault) {
+  if (!hasUserWorkouts && !hasUserCustomExercises && state.activeWorkout === null) {
     return {
       ...createDefaultAppState(),
       theme: state.theme,
@@ -374,16 +377,31 @@ function applyImportedPlansMigration(state: PersistedAppState): PersistedAppStat
   }
 
   const nextProfiles: Record<string, ProfileData> = { ...state.profiles };
+  if (nextProfiles.oliwka && !nextProfiles.oliwia) {
+    nextProfiles.oliwia = {
+      ...nextProfiles.oliwka,
+      profile: {
+        ...nextProfiles.oliwka.profile,
+        id: 'oliwia',
+        name: 'Oliwia',
+      },
+    };
+    delete nextProfiles.oliwka;
+  }
   if (!nextProfiles.pawel) {
     nextProfiles.pawel = buildPawelProfileData();
   }
-  if (!nextProfiles.oliwka) {
-    nextProfiles.oliwka = buildOliwkaProfileData();
+  if (!nextProfiles.oliwia) {
+    nextProfiles.oliwia = buildOliwiaProfileData();
   }
+
+  const nextActiveId =
+    state.activeProfileId === 'oliwka' ? 'oliwia' : state.activeProfileId;
 
   return {
     ...state,
     seedVersion: IMPORTED_SEED_VERSION,
+    activeProfileId: nextActiveId in nextProfiles ? nextActiveId : 'pawel',
     profiles: nextProfiles,
   };
 }

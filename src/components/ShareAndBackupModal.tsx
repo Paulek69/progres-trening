@@ -91,6 +91,7 @@ export function ShareAndBackupModal({
     importSharedRoutines,
     exportBackupJson,
     importBackupJson,
+    resetActiveProfileHistory,
     showToast,
   } = useApp();
 
@@ -115,6 +116,7 @@ export function ShareAndBackupModal({
   const [newProfileName, setNewProfileName] = useState('');
   const [renameValue, setRenameValue] = useState(activeProfile.name);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const canNativeShare =
@@ -773,6 +775,48 @@ export function ShareAndBackupModal({
                     aria-label="Wybierz plik kopii zapasowej"
                   />
                 </div>
+              </div>
+
+              <div className="card-subtle form-grid" style={{ gap: 10 }}>
+                <span className="field-label" style={{ color: 'var(--target-ink)' }}>
+                  Zacznij od nowa ({activeProfile.name})
+                </span>
+                <p className="muted-text" style={{ fontSize: '0.8125rem', margin: 0 }}>
+                  Czyści historię treningów i oceny AI tylko dla profilu {activeProfile.name}. Plan pozostaje bez zmian i wraca do Treningu 1.
+                </p>
+                {!confirmReset ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ color: 'var(--target-ink)', borderColor: 'var(--target-border)' }}
+                    onClick={() => setConfirmReset(true)}
+                  >
+                    Zacznij od nowa (wyczyść historię)
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ flex: 1 }}
+                      onClick={() => setConfirmReset(false)}
+                    >
+                      Anuluj
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        resetActiveProfileHistory();
+                        setConfirmReset(false);
+                        onClose();
+                      }}
+                    >
+                      Tak, wyczyść
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

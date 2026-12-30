@@ -73,9 +73,35 @@
   --duration-fast: 140ms;
   --duration-normal: 220ms;
 
+  /* Color-coded workout guidance */
+  --target-bg: #fef2f2;
+  --target-border: #ef4444;
+  --target-ink: #dc2626;
+  --target-strong: #991b1b;
+  --target-pill-bg: #dc2626;
+  --target-pill-ink: #ffffff;
+
+  --prev-bg: #f1f5f9;
+  --prev-border: #cbd5e1;
+  --prev-ink: #475569;
+
+  --input-accent-bg: #f8faff;
+  --input-accent-border: #93c5fd;
+
+  --zapas-bg: #fffbeb;
+  --zapas-border: #f59e0b;
+  --zapas-ink: #b45309;
+
   /* Backdrop */
   --backdrop: rgba(15, 23, 42, 0.44);
   --surface-translucent: rgba(255, 255, 255, 0.88);
+}
+
+[data-profile='oliwia'],
+[data-profile='oliwka'] {
+  --primary: #0d9488;
+  --primary-hover: #0f766e;
+  --primary-soft: #ccfbf1;
 }
 
 [data-theme='dark'] {
@@ -112,6 +138,24 @@
   --danger-soft: rgba(239, 68, 68, 0.15);
   --danger-ink: #fca5a5;
 
+  --target-bg: rgba(239, 68, 68, 0.16);
+  --target-border: #f87171;
+  --target-ink: #fca5a5;
+  --target-strong: #fee2e2;
+  --target-pill-bg: #ef4444;
+  --target-pill-ink: #ffffff;
+
+  --prev-bg: #1e293b;
+  --prev-border: #334155;
+  --prev-ink: #cbd5e1;
+
+  --input-accent-bg: rgba(59, 130, 246, 0.08);
+  --input-accent-border: rgba(96, 165, 250, 0.45);
+
+  --zapas-bg: rgba(245, 158, 11, 0.12);
+  --zapas-border: rgba(245, 158, 11, 0.5);
+  --zapas-ink: #fcd34d;
+
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
   --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
@@ -119,4 +163,11 @@
 
   --backdrop: rgba(4, 7, 12, 0.68);
   --surface-translucent: rgba(22, 30, 41, 0.88);
+}
+
+[data-theme='dark'][data-profile='oliwia'],
+[data-theme='dark'][data-profile='oliwka'] {
+  --primary: #14b8a6;
+  --primary-hover: #0d9488;
+  --primary-soft: rgba(20, 184, 166, 0.18);
 }
