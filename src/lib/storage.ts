@@ -1,9 +1,13 @@
 import {
   IMPORTED_SEED_VERSION,
   OLD_SEEDED_WORKOUT_IDS,
+  PAWEL_TODAY_WORKOUT_ID,
   buildOliwiaProfileData,
   buildPawelProfileData,
+  buildPawelTodayWorkout,
 } from '../data/importedPlans';
+import { createProgressSnapshot } from './aiCoach';
+import { generateNextTrainingDay } from './progressionEngine';
 import type {
   ActiveWorkoutState,
   ExerciseDefinition,
@@ -390,6 +394,36 @@ function applyImportedPlansMigration(state: PersistedAppState): PersistedAppStat
   }
   if (!nextProfiles.pawel) {
     nextProfiles.pawel = buildPawelProfileData();
+  } else if (
+    !nextProfiles.pawel.workouts.some((w) => w.id === PAWEL_TODAY_WORKOUT_ID)
+  ) {
+    const pawel = nextProfiles.pawel;
+    const todayWorkout = buildPawelTodayWorkout(pawel.routines);
+    const updatedWorkouts = [todayWorkout, ...pawel.workouts];
+    const nextPlan = generateNextTrainingDay(
+      pawel.routines,
+      updatedWorkouts,
+      'pawel-t2',
+      pawel.profile.progressionStyle,
+      todayWorkout.id,
+    );
+    const snapshot = createProgressSnapshot(
+      todayWorkout,
+      updatedWorkouts,
+      pawel.routines,
+      nextPlan,
+      pawel.profile.name,
+    );
+    nextProfiles.pawel = {
+      ...pawel,
+      profile: {
+        ...pawel.profile,
+        lastCompletedRoutineId: 'pawel-t2',
+      },
+      workouts: updatedWorkouts,
+      nextPlan,
+      progressSnapshots: [snapshot, ...(pawel.progressSnapshots ?? [])].slice(0, 50),
+    };
   }
   if (!nextProfiles.oliwia) {
     nextProfiles.oliwia = buildOliwiaProfileData();

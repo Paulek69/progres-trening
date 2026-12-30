@@ -1,8 +1,21 @@
 import { findExerciseById } from './exercises';
-import { generateNextTrainingDay } from '../lib/progressionEngine';
-import type { ProfileData, Routine, RoutineExercise } from '../types/workout';
+import { createProgressSnapshot } from '../lib/aiCoach';
+import {
+  computeExerciseProgression,
+  generateNextTrainingDay,
+} from '../lib/progressionEngine';
+import type {
+  LoggedExercise,
+  LoggedSet,
+  ProfileData,
+  Routine,
+  RoutineExercise,
+  Workout,
+} from '../types/workout';
 
-export const IMPORTED_SEED_VERSION = 3;
+export const IMPORTED_SEED_VERSION = 4;
+
+export const PAWEL_TODAY_WORKOUT_ID = 'pawel-2026-12-30-t2';
 
 export const OLD_SEEDED_WORKOUT_IDS: ReadonlySet<string> = new Set([
   'pawel-w1-t1',
@@ -33,6 +46,7 @@ function rx(
   weightStepKg: number,
   restSeconds: number,
   startingWeightKg = 0,
+  nameOverride?: string,
 ): RoutineExercise {
   const def = findExerciseById(exerciseId);
   if (!def) {
@@ -40,7 +54,7 @@ function rx(
   }
   return {
     exerciseId: def.id,
-    name: def.name,
+    name: nameOverride ?? def.name,
     muscleGroup: def.muscleGroup,
     targetSets,
     repRangeMin,
@@ -83,7 +97,18 @@ export function buildPawelRoutines(idPrefix = 'pawel'): Routine[] {
         'Blok na barki i obojczyk: leżenie na boku wyciskanie hantla (3×12–15), Head pull / Face pull w wykroku na gumie (3×12–15), klęk podparty odbijanie (2–3×6–8/kier.), pulsowanie przy ścianie (3×5).\nSuperseria 2a/2b: na jednej ławce skośnej.\nSuperseria 3a/3b: Biceps + Triceps na wyciągu.\nInterwały na rowerku: 30 s mocno / 30 s lekko.',
       exercises: [
         rx('shoulder-clavicle-block', 3, 12, 15, 2, '2-1-1-1', 0, 60, 0),
-        rx('chest-supported-row', 3, 10, 12, 2, '2-1-1-1', 2, 15, 10),
+        rx(
+          'chest-supported-row',
+          3,
+          10,
+          12,
+          2,
+          '2-1-1-1',
+          2,
+          15,
+          10,
+          'Wiosłowanie hantlami na ławce skośnej',
+        ),
         rx('incline-bench-dumbbell', 3, 10, 12, 2, '3-1-1-0', 2, 90, 10),
         rx('cable-curl', 3, 10, 12, 2, '2-0-1-1', 2.5, 15, 15),
         rx('tricep-pushdown-cable', 3, 10, 12, 2, '2-0-1-1', 2.5, 75, 15),
@@ -160,9 +185,176 @@ export function buildOliwkaRoutines(idPrefix = 'oliwia'): Routine[] {
   return buildOliwiaRoutines(idPrefix);
 }
 
+function makeLoggedExercise(
+  workoutId: string,
+  idx: number,
+  exerciseId: string,
+  name: string,
+  muscleGroup: RoutineExercise['muscleGroup'],
+  tempo: string,
+  repRangeMin: number,
+  repRangeMax: number,
+  targetRir: number,
+  weightStepKg: number,
+  restSeconds: number,
+  weightKg: number,
+  reps: number,
+  rir: number,
+  setsCount = 3,
+): LoggedExercise {
+  const sets: LoggedSet[] = Array.from({ length: setsCount }, (_, sIdx) => ({
+    id: `${workoutId}-e${idx}-s${sIdx + 1}`,
+    setNumber: sIdx + 1,
+    weightKg,
+    reps,
+    rir,
+    tempo,
+    setType: 'normal',
+    completed: true,
+  }));
+
+  const nextPrescription = computeExerciseProgression(
+    {
+      exerciseId,
+      name,
+      repRangeMin,
+      repRangeMax,
+      targetRir,
+      tempo,
+      weightStepKg,
+    },
+    sets,
+    [],
+    'balanced',
+  );
+
+  return {
+    id: `${workoutId}-ex-${idx}`,
+    exerciseId,
+    name,
+    muscleGroup,
+    tempo,
+    repRangeMin,
+    repRangeMax,
+    targetRir,
+    weightStepKg,
+    restSeconds,
+    sets,
+    nextPrescription,
+  };
+}
+
+export function buildPawelTodayWorkout(routines: Routine[]): Workout {
+  const t2 = routines.find((r) => r.id === 'pawel-t2');
+  const routineId = t2?.id ?? 'pawel-t2';
+  const routineName = t2?.name ?? 'Trening 2 – Barki/Obojczyk + Góra + Brzuch';
+
+  const exercises: LoggedExercise[] = [
+    makeLoggedExercise(
+      PAWEL_TODAY_WORKOUT_ID,
+      0,
+      'chest-supported-row',
+      'Wiosłowanie hantlami na ławce skośnej',
+      'Plecy',
+      '2-1-1-1',
+      10,
+      12,
+      2,
+      2,
+      15,
+      12,
+      10,
+      2,
+      3,
+    ),
+    makeLoggedExercise(
+      PAWEL_TODAY_WORKOUT_ID,
+      1,
+      'incline-bench-dumbbell',
+      'Wyciskanie hantli na ławce skośnej',
+      'Klatka',
+      '3-1-1-0',
+      10,
+      12,
+      2,
+      2,
+      90,
+      12,
+      10,
+      2,
+      3,
+    ),
+    makeLoggedExercise(
+      PAWEL_TODAY_WORKOUT_ID,
+      2,
+      'cable-curl',
+      'Biceps (hantle / wyciąg)',
+      'Biceps',
+      '2-0-1-1',
+      10,
+      12,
+      2,
+      2.5,
+      15,
+      0,
+      10,
+      2,
+      3,
+    ),
+    makeLoggedExercise(
+      PAWEL_TODAY_WORKOUT_ID,
+      3,
+      'tricep-pushdown-cable',
+      'Triceps (hantle / wyciąg)',
+      'Triceps',
+      '2-0-1-1',
+      10,
+      12,
+      2,
+      2.5,
+      75,
+      0,
+      10,
+      2,
+      3,
+    ),
+  ];
+
+  return {
+    id: PAWEL_TODAY_WORKOUT_ID,
+    routineId,
+    routineName,
+    startedAt: '2026-12-30T18:15:00.000Z',
+    finishedAt: '2026-12-30T19:00:00.000Z',
+    durationSeconds: 2700,
+    totalVolumeKg: 720,
+    totalSets: 12,
+    totalReps: 120,
+    notes:
+      'Wiosłowanie i wyciskanie na ławce skośnej: 3×10 @ 12 kg (RIR 2). Biceps i triceps: RIR 2 (ciężar i dokładne powtórzenia nieznane — do wpisania następnym razem).',
+    exercises,
+    personalRecords: [],
+  };
+}
+
 export function buildPawelProfileData(): ProfileData {
   const routines = buildPawelRoutines('pawel');
-  const nextPlan = generateNextTrainingDay(routines, [], '', 'balanced');
+  const todayWorkout = buildPawelTodayWorkout(routines);
+  const workouts = [todayWorkout];
+  const nextPlan = generateNextTrainingDay(
+    routines,
+    workouts,
+    'pawel-t2',
+    'balanced',
+    todayWorkout.id,
+  );
+  const snapshot = createProgressSnapshot(
+    todayWorkout,
+    workouts,
+    routines,
+    nextPlan,
+    'Paweł',
+  );
 
   return {
     profile: {
@@ -170,14 +362,14 @@ export function buildPawelProfileData(): ProfileData {
       name: 'Paweł',
       defaultUnit: 'kg',
       progressionStyle: 'balanced',
-      lastCompletedRoutineId: '',
+      lastCompletedRoutineId: 'pawel-t2',
       createdAt: SEED_CREATED_AT,
     },
     routines,
-    workouts: [],
+    workouts,
     nextPlan,
     customExercises: [],
-    progressSnapshots: [],
+    progressSnapshots: [snapshot],
   };
 }
 
