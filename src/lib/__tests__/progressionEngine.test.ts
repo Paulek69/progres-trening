@@ -14,6 +14,7 @@ import type {
   Workout,
 } from '../../types/workout';
 import {
+  buildPlanForRoutine,
   computeExerciseProgression,
   detectPersonalRecords,
   estimate1RM,
@@ -598,5 +599,107 @@ describe('generateNextTrainingDay', () => {
     const curl = plan!.exercises[1];
     expect(curl.previousSummary).toBe('');
     expect(curl.deltaLabel).toBe('Start');
+  });
+
+  it('computes live progression for any selected routine day even when rotation points elsewhere', () => {
+    const routine1: Routine = {
+      id: 't1',
+      name: 'Trening 1',
+      splitGroup: 'Plan',
+      orderIndex: 0,
+      notes: '',
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+      exercises: [
+        {
+          exerciseId: 'leg-press',
+          name: 'Wypychanie nóg na suwnicy',
+          muscleGroup: 'Nogi',
+          targetSets: 3,
+          repRangeMin: 8,
+          repRangeMax: 10,
+          targetRir: 2,
+          tempo: '3-1-1-0',
+          weightStepKg: 5,
+          restSeconds: 165,
+          startingWeightKg: 80,
+        },
+      ],
+    };
+
+    const routine2: Routine = {
+      id: 't2',
+      name: 'Trening 2',
+      splitGroup: 'Plan',
+      orderIndex: 1,
+      notes: '',
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+      exercises: [
+        {
+          exerciseId: 'incline-bench-dumbbell',
+          name: 'Wyciskanie hantli na ławce skośnej',
+          muscleGroup: 'Klatka',
+          targetSets: 3,
+          repRangeMin: 10,
+          repRangeMax: 12,
+          targetRir: 2,
+          tempo: '3-1-1-0',
+          weightStepKg: 2,
+          restSeconds: 90,
+          startingWeightKg: 10,
+        },
+      ],
+    };
+
+    const w1 = makeWorkout('w1', 't1', '2026-12-30T10:00:00Z', [
+      makeLoggedExercise(
+        [
+          makeSet({ id: 's1', weightKg: 80, reps: 8, rir: 2, tempo: '3-1-1-0' }),
+          makeSet({ id: 's2', weightKg: 80, reps: 8, rir: 2, tempo: '3-1-1-0' }),
+          makeSet({ id: 's3', weightKg: 80, reps: 8, rir: 2, tempo: '3-1-1-0' }),
+        ],
+        {
+          exerciseId: 'leg-press',
+          name: 'Wypychanie nóg na suwnicy',
+          muscleGroup: 'Nogi',
+          tempo: '3-1-1-0',
+          repRangeMin: 8,
+          repRangeMax: 10,
+          targetRir: 2,
+          weightStepKg: 5,
+        }
+      ),
+    ]);
+
+    const w2 = makeWorkout('w2', 't2', '2026-12-30T12:00:00Z', [
+      makeLoggedExercise(
+        [
+          makeSet({ id: 'p1', weightKg: 12, reps: 10, rir: 2, tempo: '3-1-1-0' }),
+          makeSet({ id: 'p2', weightKg: 12, reps: 10, rir: 2, tempo: '3-1-1-0' }),
+          makeSet({ id: 'p3', weightKg: 12, reps: 10, rir: 2, tempo: '3-1-1-0' }),
+        ],
+        {
+          exerciseId: 'incline-bench-dumbbell',
+          name: 'Wyciskanie hantli na ławce skośnej',
+          muscleGroup: 'Klatka',
+          tempo: '3-1-1-0',
+          repRangeMin: 10,
+          repRangeMax: 12,
+          targetRir: 2,
+          weightStepKg: 2,
+        }
+      ),
+    ]);
+
+    const t1Plan = buildPlanForRoutine(routine1, [w2, w1], 'balanced');
+    expect(t1Plan.exercises[0].targetWeightKg).toBe(80);
+    expect(t1Plan.exercises[0].targetReps).toBe(9);
+    expect(t1Plan.exercises[0].deltaLabel).toBe('+1 powt.');
+
+    const t2Plan = buildPlanForRoutine(routine2, [w2, w1], 'balanced');
+    expect(t2Plan.exercises[0].targetWeightKg).toBe(12);
+    expect(t2Plan.exercises[0].targetReps).toBe(11);
+    expect(t2Plan.exercises[0].deltaLabel).toBe('+1 powt.');
   });
 });

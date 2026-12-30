@@ -19,6 +19,7 @@ import {
   type AIProgressReport,
 } from '../lib/aiCoach';
 import {
+  buildPlanForRoutine,
   computeExerciseProgression,
   detectPersonalRecords,
   estimate1RM,
@@ -157,6 +158,7 @@ export interface AppContextValue {
 
   getPreviousSetsForExercise: (exerciseId: string) => LoggedSet[];
   getExerciseHistory: (exerciseId: string) => ExerciseHistoryEntry[];
+  getPlanForRoutine: (routineId: string) => NextPlan | null;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -882,12 +884,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const matchingNextPlan =
-        useNextTargets &&
-        profileData.nextPlan &&
-        profileData.nextPlan.routineId === routine.id
-          ? profileData.nextPlan
-          : null;
+      const matchingNextPlan = useNextTargets
+        ? buildPlanForRoutine(
+            routine,
+            profileData.workouts,
+            profileData.profile.progressionStyle,
+          )
+        : null;
 
       const loggedExercises: LoggedExercise[] = routine.exercises.map((ex) => {
         const nextEx = matchingNextPlan?.exercises.find(
@@ -1733,6 +1736,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activeProfileData.workouts],
   );
 
+  const getPlanForRoutine = useCallback(
+    (routineId: string): NextPlan | null => {
+      const routine = activeProfileData.routines.find((r) => r.id === routineId);
+      if (!routine) return null;
+      return buildPlanForRoutine(
+        routine,
+        activeProfileData.workouts,
+        activeProfileData.profile.progressionStyle,
+      );
+    },
+    [
+      activeProfileData.routines,
+      activeProfileData.workouts,
+      activeProfileData.profile.progressionStyle,
+    ],
+  );
+
   const progressSnapshots = useMemo(
     () => activeProfileData.progressSnapshots ?? [],
     [activeProfileData.progressSnapshots],
@@ -1808,6 +1828,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       importBackupJson,
       getPreviousSetsForExercise,
       getExerciseHistory,
+      getPlanForRoutine,
     }),
     [
       activeProfileData,
@@ -1830,6 +1851,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       exportBackupJson,
       finishWorkout,
       getExerciseHistory,
+      getPlanForRoutine,
       getPreviousSetsForExercise,
       importBackupJson,
       importSharedRoutines,

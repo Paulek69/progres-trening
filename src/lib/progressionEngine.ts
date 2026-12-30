@@ -578,29 +578,16 @@ function sortWorkoutsNewestFirst(workouts: Workout[]): Workout[] {
   });
 }
 
-/** Generates the next routine in rotation with per-exercise progression targets. */
-export function generateNextTrainingDay(
-  routines: Routine[],
+/** Computes live per-exercise progression targets for any specific routine against workout history. */
+export function buildPlanForRoutine(
+  routine: Routine,
   workouts: Workout[],
-  lastCompletedRoutineId: string,
   style: ProgressionStyle,
   basedOnWorkoutId?: string
-): NextPlan | null {
-  if (routines.length === 0) return null;
-
-  const sortedRoutines = [...routines].sort(
-    (a, b) => a.orderIndex - b.orderIndex
-  );
-  const lastIndex = sortedRoutines.findIndex(
-    (routine) => routine.id === lastCompletedRoutineId
-  );
-  const nextIndex =
-    lastIndex >= 0 ? (lastIndex + 1) % sortedRoutines.length : 0;
-  const nextRoutine = sortedRoutines[nextIndex];
-
+): NextPlan {
   const sortedWorkouts = sortWorkoutsNewestFirst(workouts);
 
-  const planExercises: NextPlanExercise[] = nextRoutine.exercises.map(
+  const planExercises: NextPlanExercise[] = routine.exercises.map(
     (exercise) => {
       const matchingHistory: LoggedExercise[] = [];
       for (const workout of sortedWorkouts) {
@@ -680,11 +667,34 @@ export function generateNextTrainingDay(
 
   return {
     basedOnWorkoutId: basedOnWorkoutId ?? sortedWorkouts[0]?.id ?? '',
-    routineId: nextRoutine.id,
-    routineName: nextRoutine.name,
-    splitGroup: nextRoutine.splitGroup,
-    summaryNote: buildSummaryNote(nextRoutine.name, planExercises),
+    routineId: routine.id,
+    routineName: routine.name,
+    splitGroup: routine.splitGroup,
+    summaryNote: buildSummaryNote(routine.name, planExercises),
     exercises: planExercises,
     generatedAt: new Date().toISOString(),
   };
+}
+
+/** Generates the next routine in rotation with per-exercise progression targets. */
+export function generateNextTrainingDay(
+  routines: Routine[],
+  workouts: Workout[],
+  lastCompletedRoutineId: string,
+  style: ProgressionStyle,
+  basedOnWorkoutId?: string
+): NextPlan | null {
+  if (routines.length === 0) return null;
+
+  const sortedRoutines = [...routines].sort(
+    (a, b) => a.orderIndex - b.orderIndex
+  );
+  const lastIndex = sortedRoutines.findIndex(
+    (routine) => routine.id === lastCompletedRoutineId
+  );
+  const nextIndex =
+    lastIndex >= 0 ? (lastIndex + 1) % sortedRoutines.length : 0;
+  const nextRoutine = sortedRoutines[nextIndex];
+
+  return buildPlanForRoutine(nextRoutine, workouts, style, basedOnWorkoutId);
 }

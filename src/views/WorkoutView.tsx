@@ -156,6 +156,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     cycleSetType,
     finishWorkout,
     getPreviousSetsForExercise,
+    getPlanForRoutine,
     setActiveTab,
     showToast,
   } = useApp();
@@ -170,16 +171,6 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
     () => [...routines].sort((a, b) => a.orderIndex - b.orderIndex),
     [routines],
   );
-
-  const nextPlanMap = useMemo(() => {
-    const map = new Map<string, NextPlanExercise>();
-    if (nextPlan) {
-      for (const ex of nextPlan.exercises) {
-        map.set(ex.exerciseId, ex);
-      }
-    }
-    return map;
-  }, [nextPlan]);
 
   // Day previewed on idle home screen
   const displayedRoutine = useMemo(() => {
@@ -196,6 +187,39 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const isDisplayedNext =
     displayedRoutine !== null && nextPlan?.routineId === displayedRoutine.id;
+
+  const displayedPlan = useMemo(
+    () => (displayedRoutine ? getPlanForRoutine(displayedRoutine.id) : null),
+    [displayedRoutine, getPlanForRoutine],
+  );
+
+  const displayedPlanMap = useMemo(() => {
+    const map = new Map<string, NextPlanExercise>();
+    if (displayedPlan) {
+      for (const ex of displayedPlan.exercises) {
+        map.set(ex.exerciseId, ex);
+      }
+    }
+    return map;
+  }, [displayedPlan]);
+
+  const activePlan = useMemo(
+    () =>
+      activeWorkout?.routineId
+        ? getPlanForRoutine(activeWorkout.routineId)
+        : nextPlan,
+    [activeWorkout?.routineId, getPlanForRoutine, nextPlan],
+  );
+
+  const activePlanMap = useMemo(() => {
+    const map = new Map<string, NextPlanExercise>();
+    if (activePlan) {
+      for (const ex of activePlan.exercises) {
+        map.set(ex.exerciseId, ex);
+      }
+    }
+    return map;
+  }, [activePlan]);
 
   const liveMetrics = useMemo(() => {
     if (!activeWorkout) {
@@ -249,14 +273,14 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
   const infoData = useMemo(() => {
     if (!infoExercise) return null;
-    const hint = nextPlanMap.get(infoExercise.exerciseId);
+    const hint = activePlanMap.get(infoExercise.exerciseId);
     const tips = getExerciseTechniqueTip(
       infoExercise.exerciseId,
       infoExercise.tempo,
       activeRoutine?.notes,
     );
     return { hint, ...tips };
-  }, [infoExercise, nextPlanMap, activeRoutine]);
+  }, [infoExercise, activePlanMap, activeRoutine]);
 
   // Post-workout summary modal
   const summaryModal = summaryResult ? (
@@ -524,7 +548,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
 
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {displayedRoutine.exercises.map((rx, idx) => {
-                    const hint = isDisplayedNext ? nextPlanMap.get(rx.exerciseId) : undefined;
+                    const hint = displayedPlanMap.get(rx.exerciseId);
                     const weightKg = hint ? hint.targetWeightKg : (rx.startingWeightKg ?? 0);
                     const reps = hint ? hint.targetReps : rx.repRangeMin;
                     const sets = hint ? hint.targetSets : rx.targetSets;
@@ -558,7 +582,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   type="button"
                   className="btn btn-primary btn-block"
                   style={{ minHeight: 52, fontSize: 16, fontWeight: 800, borderRadius: 14 }}
-                  onClick={() => startWorkoutFromRoutine(displayedRoutine.id, isDisplayedNext)}
+                  onClick={() => startWorkoutFromRoutine(displayedRoutine.id, true)}
                 >
                   <Play size={19} fill="currentColor" />
                   Rozpocznij trening
@@ -756,7 +780,7 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
       ) : (
         activeWorkout.exercises.map((exercise) => {
           const previousSets = getPreviousSetsForExercise(exercise.exerciseId);
-          const targetHint = nextPlanMap.get(exercise.exerciseId);
+          const targetHint = activePlanMap.get(exercise.exerciseId);
           const routineEx = activeRoutine?.exercises.find(
             (r) => r.exerciseId === exercise.exerciseId,
           );
@@ -832,9 +856,10 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                 <div className="target-red-box">
                   <div className="target-red-label">
                     <span>Cel na dziś</span>
-                    {targetHint?.action === 'increase_weight' ||
-                    targetHint?.action === 'increase_reps' ? (
-                      <span className="delta-up-pill">{targetHint.deltaLabel}</span>
+                    {targetHint?.deltaLabel && targetHint.deltaLabel !== 'Start' ? (
+                      <span className={getDeltaPillClass(targetHint.action)}>
+                        {targetHint.deltaLabel}
+                      </span>
                     ) : null}
                   </div>
                   <span className="target-red-value">
