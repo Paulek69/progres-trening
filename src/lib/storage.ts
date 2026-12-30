@@ -1,3 +1,8 @@
+import {
+  IMPORTED_SEED_VERSION,
+  buildOliwkaProfileData,
+  buildPawelProfileData,
+} from '../data/importedPlans';
 import type {
   ActiveWorkoutState,
   ExerciseDefinition,
@@ -11,6 +16,7 @@ import type {
 
 export interface PersistedAppState {
   version: 1;
+  seedVersion?: number;
   activeProfileId: string;
   profiles: Record<string, ProfileData>;
   activeWorkout: ActiveWorkoutState | null;
@@ -205,10 +211,16 @@ function validatePersistedState(
     };
   }
 
+  const seedVersion =
+    typeof raw.seedVersion === 'number' && Number.isFinite(raw.seedVersion)
+      ? raw.seedVersion
+      : undefined;
+
   return {
     ok: true,
     state: {
       version: 1,
+      ...(seedVersion !== undefined ? { seedVersion } : {}),
       activeProfileId,
       profiles: normalizedProfiles,
       activeWorkout,
@@ -218,25 +230,15 @@ function validatePersistedState(
 }
 
 export function createDefaultAppState(): PersistedAppState {
-  const defaultProfileId = 'default';
+  const pawel = buildPawelProfileData();
+  const oliwka = buildOliwkaProfileData();
   return {
     version: 1,
-    activeProfileId: defaultProfileId,
+    seedVersion: IMPORTED_SEED_VERSION,
+    activeProfileId: pawel.profile.id,
     profiles: {
-      [defaultProfileId]: {
-        profile: {
-          id: defaultProfileId,
-          name: 'Mój profil',
-          defaultUnit: 'kg',
-          progressionStyle: 'balanced',
-          lastCompletedRoutineId: '',
-          createdAt: new Date().toISOString(),
-        },
-        routines: [],
-        workouts: [],
-        nextPlan: null,
-        customExercises: [],
-      },
+      [pawel.profile.id]: pawel,
+      [oliwka.profile.id]: oliwka,
     },
     activeWorkout: null,
     theme: 'light',
@@ -350,13 +352,49 @@ function writeToLocalStorage(state: PersistedAppState): void {
   }
 }
 
+function applyImportedPlansMigration(state: PersistedAppState): PersistedAppState {
+  if ((state.seedVersion ?? 0) >= IMPORTED_SEED_VERSION) {
+    return state;
+  }
+
+  const profileKeys = Object.keys(state.profiles);
+  const onlyEmptyDefault =
+    profileKeys.length === 1 &&
+    state.profiles.default !== undefined &&
+    state.profiles.default.routines.length === 0 &&
+    state.profiles.default.workouts.length === 0 &&
+    state.profiles.default.customExercises.length === 0 &&
+    state.activeWorkout === null;
+
+  if (onlyEmptyDefault) {
+    return {
+      ...createDefaultAppState(),
+      theme: state.theme,
+    };
+  }
+
+  const nextProfiles: Record<string, ProfileData> = { ...state.profiles };
+  if (!nextProfiles.pawel) {
+    nextProfiles.pawel = buildPawelProfileData();
+  }
+  if (!nextProfiles.oliwka) {
+    nextProfiles.oliwka = buildOliwkaProfileData();
+  }
+
+  return {
+    ...state,
+    seedVersion: IMPORTED_SEED_VERSION,
+    profiles: nextProfiles,
+  };
+}
+
 export async function loadAppState(): Promise<PersistedAppState> {
   try {
     const idbRaw = await readFromIndexedDB();
     if (idbRaw !== undefined) {
       const checked = validatePersistedState(idbRaw, false);
       if (checked.ok) {
-        return checked.state;
+        return applyImportedPlansMigration(checked.state);
       }
     }
   } catch {
@@ -367,7 +405,7 @@ export async function loadAppState(): Promise<PersistedAppState> {
   if (lsRaw !== undefined) {
     const checked = validatePersistedState(lsRaw, false);
     if (checked.ok) {
-      return checked.state;
+      return applyImportedPlansMigration(checked.state);
     }
   }
 

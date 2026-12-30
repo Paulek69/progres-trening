@@ -99,9 +99,11 @@ describe('exercises catalog and starter splits', () => {
     );
   });
 
-  it('contains 4 starter splits referencing valid catalog IDs', () => {
-    expect(STARTER_SPLITS).toHaveLength(4);
+  it('contains 6 starter splits referencing valid catalog IDs', () => {
+    expect(STARTER_SPLITS).toHaveLength(6);
     expect(STARTER_SPLITS.map((s) => s.name)).toEqual([
+      'Plan v3 (Góra + pod rower)',
+      'Plan Oliwki (Pośladek, Podciąganie, Core)',
       'FBW A / B',
       'Push / Pull / Legs',
       'Góra / Dół (Upper / Lower)',

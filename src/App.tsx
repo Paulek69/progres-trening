@@ -9,6 +9,7 @@ import { WorkoutView } from './views/WorkoutView';
 import { RoutinesView } from './views/RoutinesView';
 import { HistoryView } from './views/HistoryView';
 import { ExercisesView } from './views/ExercisesView';
+import { normalizePolishText } from './data/exercises';
 import {
   decodeSharedRoutine,
   extractShareParamFromUrl,
@@ -67,11 +68,11 @@ class AppErrorBoundary extends Component<
   }
 }
 
-function clearShareQueryParam() {
+function clearQueryParam(paramName: string) {
   try {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('share')) return;
-    url.searchParams.delete('share');
+    if (!url.searchParams.has(paramName)) return;
+    url.searchParams.delete(paramName);
     const clean = `${url.pathname}${url.search}${url.hash}`;
     window.history.replaceState(null, '', clean);
   } catch {
@@ -79,8 +80,12 @@ function clearShareQueryParam() {
   }
 }
 
+function clearShareQueryParam() {
+  clearQueryParam('share');
+}
+
 const AppContent: React.FC = () => {
-  const { isReady, activeTab, toast, showToast } = useApp();
+  const { isReady, activeTab, profiles, activeProfile, switchProfile, toast, showToast } = useApp();
 
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceTarget, setVoiceTarget] = useState<LoggedExercise | null>(null);
@@ -89,6 +94,27 @@ const AppContent: React.FC = () => {
   const [shareModalTab, setShareModalTab] = useState<'share' | 'import' | 'backup'>('share');
   const [preselectedRoutineId, setPreselectedRoutineId] = useState<string | null>(null);
   const [incomingPayload, setIncomingPayload] = useState<SharedRoutinePayload | null>(null);
+
+  useEffect(() => {
+    if (!isReady) return;
+    try {
+      const url = new URL(window.location.href);
+      const requested = url.searchParams.get('profile');
+      if (!requested) return;
+      const needle = normalizePolishText(requested);
+      const matched = profiles.find(
+        (p) =>
+          normalizePolishText(p.id) === needle ||
+          normalizePolishText(p.name) === needle,
+      );
+      if (matched && matched.id !== activeProfile.id) {
+        switchProfile(matched.id);
+      }
+      clearQueryParam('profile');
+    } catch {
+      // Ignore malformed URLs
+    }
+  }, [isReady, profiles, activeProfile.id, switchProfile]);
 
   useEffect(() => {
     const rawShare = extractShareParamFromUrl();

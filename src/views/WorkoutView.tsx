@@ -542,6 +542,48 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
                   ))}
                 </div>
 
+                {(() => {
+                  const matchedRoutine = routines.find((r) => r.id === nextPlan.routineId);
+                  if (!matchedRoutine?.notes?.trim()) return null;
+                  return (
+                    <details
+                      style={{
+                        backgroundColor: 'var(--surface-subtle)',
+                        borderRadius: 12,
+                        padding: '10px 12px',
+                        fontSize: 13,
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <summary
+                        style={{
+                          cursor: 'pointer',
+                          fontWeight: 600,
+                          color: 'var(--ink)',
+                          listStyle: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
+                        <StickyNote size={15} color="var(--primary)" />
+                        Rozgrzewka i wskazówki dnia
+                      </summary>
+                      <p
+                        className="muted-text"
+                        style={{
+                          margin: '8px 0 0',
+                          lineHeight: 1.5,
+                          whiteSpace: 'pre-line',
+                          fontSize: 12.5,
+                        }}
+                      >
+                        {matchedRoutine.notes}
+                      </p>
+                    </details>
+                  );
+                })()}
+
                 <button
                   type="button"
                   className="btn btn-primary btn-block"
@@ -722,6 +764,48 @@ export const WorkoutView: React.FC<WorkoutViewProps> = ({
             onChange={(e) => updateWorkoutNotes(e.target.value)}
           />
         )}
+
+        {(() => {
+          const activeRoutine = routines.find((r) => r.id === activeWorkout.routineId);
+          if (!activeRoutine?.notes?.trim()) return null;
+          return (
+            <details
+              style={{
+                backgroundColor: 'var(--surface-subtle)',
+                borderRadius: 10,
+                padding: '8px 12px',
+                fontSize: 13,
+                border: '1px solid var(--border)',
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  color: 'var(--ink)',
+                  listStyle: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <StickyNote size={14} color="var(--primary)" />
+                Rozgrzewka i wskazówki dnia
+              </summary>
+              <p
+                className="muted-text"
+                style={{
+                  margin: '8px 0 0',
+                  lineHeight: 1.5,
+                  whiteSpace: 'pre-line',
+                  fontSize: 12.5,
+                }}
+              >
+                {activeRoutine.notes}
+              </p>
+            </details>
+          );
+        })()}
       </div>
 
       {/* Active exercises */}
