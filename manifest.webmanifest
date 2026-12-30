@@ -1,0 +1,20 @@
+{
+  "name": "Progres — Treningi",
+  "short_name": "Progres",
+  "description": "Dziennik treningowy z dyktowaniem głosowym, automatycznym progresem i udostępnianiem planów.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#1D72F3",
+  "background_color": "#F6F7F9",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
